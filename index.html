@@ -1,0 +1,682 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Behind the Build — The Show</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#fbfaf6;
+    --ink:#000;
+    --ink60:#5c5c5c;
+    --ink40:#8c8c8c;
+    --ink14:#d9d7d0;
+    --block:#111;
+    --red:#d8372a;
+    --sans:'Inter','Inter var',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--paper);
+    font-family:var(--sans);
+    font-optical-sizing:auto;
+    color:var(--ink);
+    overflow:hidden;display:flex;align-items:center;justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* fixed 1600x900 stage, scaled to fill the viewport */
+  #viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{
+    width:1600px;height:900px;flex:none;      /* flex:none — never let it shrink */
+    transform-origin:center center;position:relative;
+    background:var(--paper);overflow:hidden;
+  }
+
+  .slide{position:absolute;inset:0;display:none;flex-direction:column;padding:44px 54px 40px 54px}
+  .slide.active{display:flex}
+
+  /* ---------- header ---------- */
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:40px;flex:none}
+  .eyebrow{font-size:20px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+  .bigtitle{font-size:66px;font-weight:700;line-height:1.02;letter-spacing:-.03em;margin-top:14px}
+  .bigtitle.fit{font-size:54px}
+  .logo{background:var(--ink);padding:13px 17px;flex:none;display:flex;align-items:center}
+  .logo img{width:70px;height:auto;display:block}
+
+  /* ---------- body: media + rail ---------- */
+  .body{flex:1;display:grid;grid-template-columns:1fr 500px;gap:58px;padding-top:30px;min-height:0}
+
+  .mediawrap{display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .block{
+    position:relative;width:100%;aspect-ratio:16/9;max-height:100%;
+    background:var(--block);overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .block video,.block .still{width:100%;height:100%;object-fit:cover;background:var(--block);display:block}
+  .block.contain{aspect-ratio:auto;height:100%;background:#fff;border:1px solid var(--ink14)}
+  .block.contain .still{object-fit:contain;background:#fff}
+
+  .playover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+            background:rgba(0,0,0,.42);cursor:pointer;transition:background .18s ease}
+  .playover:hover{background:rgba(0,0,0,.24)}
+  .playover.hidden{display:none}
+  .playbtn{width:104px;height:104px;border-radius:50%;background:var(--red);
+           display:flex;align-items:center;justify-content:center;
+           box-shadow:0 14px 40px rgba(0,0,0,.4);transition:transform .18s ease}
+  .playover:hover .playbtn{transform:scale(1.07)}
+  .playbtn svg{margin-left:7px}
+
+  .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+      color:#bdbdbd;text-align:center}
+  .ph .t{font-size:27px;font-weight:400}
+  .ph .s{font-size:14px;font-weight:700;letter-spacing:.18em;color:#6d6d6d}
+
+  .caption{display:flex;align-items:center;gap:14px;padding-top:20px;flex:none}
+  .caption .txt{font-size:24px;font-weight:400;color:var(--ink)}
+  .tag{font-size:12px;font-weight:700;letter-spacing:.14em;flex:none;
+       border:1.5px solid var(--ink14);border-radius:3px;padding:6px 10px;color:var(--ink40)}
+  .tag.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+
+  /* ---------- right rail ---------- */
+  .rail{display:flex;flex-direction:column;min-height:0}
+  .klabel{font-size:19px;font-weight:700;letter-spacing:.06em;color:var(--ink);margin-bottom:18px}
+  .idea{font-size:34px;line-height:1.22;font-weight:400;letter-spacing:-.015em;color:var(--ink)}
+  .inputblock{margin-top:auto;padding-top:48px}
+  .question{font-size:34px;line-height:1.22;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+  .counter{margin-top:26px;padding-top:16px;border-top:1px solid var(--ink14);
+           font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--ink40)}
+
+
+  /* ---------- process slide: vertical clip + step flow ---------- */
+  .body.workflow{grid-template-columns:336px 1fr;gap:60px}
+  .block.portrait{aspect-ratio:824/1464;background:#111}
+  .block.portrait .still,.block.portrait video{object-fit:contain}
+
+  .flow{display:flex;flex-direction:column;margin-top:4px}
+  .step{display:grid;grid-template-columns:36px 290px 1fr;gap:20px;padding-bottom:26px;position:relative}
+  .step:last-child{padding-bottom:0}
+  .step:not(:last-child)::before{
+    content:'';position:absolute;left:17px;top:40px;bottom:-2px;width:1.5px;background:#c7c4ba;
+  }
+  .num{
+    width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;position:relative;z-index:1;
+  }
+  .step.next .num{background:var(--paper);color:var(--ink);border:1.5px solid var(--ink)}
+  .step h3{font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.015em;padding-top:7px}
+  .step p{font-size:17px;line-height:1.4;color:var(--ink60);padding-top:8px}
+  .step.next h3{display:flex;align-items:baseline;gap:10px}
+  .step.next h3 em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  /* ---------- intro slide ---------- */
+  .body.intro{display:flex;flex-direction:column;justify-content:center;gap:32px;padding-top:0;padding-bottom:22px}
+  .lead{font-size:30px;line-height:1.4;font-weight:400;letter-spacing:-.015em;max-width:1180px}
+  .why .klabel{margin-bottom:14px}
+  .reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:34px}
+  .reason{font-size:20px;line-height:1.35;font-weight:400;letter-spacing:-.01em}
+  .note{font-size:19px;font-weight:400;color:var(--ink60)}
+
+  /* ---------- one hour -> many clips diagram ---------- */
+  .diagram{display:grid;grid-template-columns:340px 120px 1fr;align-items:center;gap:0}
+  .dlabel{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--ink40);margin-bottom:12px}
+  .shot{width:100%;height:auto;display:block;margin-bottom:12px;background:#111}
+  .dnote{font-size:15px;font-weight:500;color:var(--ink60);margin-top:12px}
+
+  .hourbar{
+    height:44px;background:var(--ink);display:flex;align-items:center;justify-content:center;
+    color:var(--paper);font-size:13px;font-weight:700;letter-spacing:.16em;
+  }
+  .ticks{
+    display:flex;justify-content:space-between;margin-top:7px;
+    font-size:12px;font-weight:600;color:var(--ink40);font-variant-numeric:tabular-nums;
+  }
+  .ticks span{position:relative;padding-top:7px}
+  .ticks span::before{content:'';position:absolute;top:0;left:50%;width:1px;height:5px;background:var(--ink14)}
+  .ticks span:first-child::before{left:0}
+  .ticks span:last-child::before{left:auto;right:0}
+
+  .darrow{display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 18px}
+  .darrow svg{display:block}
+  .darrow span{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40);text-align:center;line-height:1.35}
+
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .card{display:flex;flex-direction:column;gap:9px}
+  .card img{width:100%;height:auto;display:block;background:#111}
+  .card span{
+    font-size:11px;font-weight:700;letter-spacing:.11em;color:var(--ink60);
+    text-align:center;line-height:1.3;
+  }
+
+
+  /* ---------- hint ---------- */
+  #hint{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;
+        font-size:12px;font-weight:600;letter-spacing:.09em;color:var(--ink40);
+        background:rgba(251,250,246,.92);padding:7px 16px;border-radius:20px;
+        transition:opacity .5s ease;pointer-events:none}
+  #hint.fade{opacity:0}
+  /* ---------- video fullscreen ---------- */
+  .fsbtn{
+    position:absolute;top:12px;right:12px;z-index:4;
+    width:44px;height:44px;border:0;border-radius:6px;cursor:pointer;
+    background:rgba(0,0,0,.55);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .15s ease,background .15s ease;
+  }
+  .block:hover .fsbtn{opacity:1}
+  .fsbtn:hover{background:rgba(0,0,0,.82)}
+  .fsbtn:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}
+
+  .block:fullscreen,.block:-webkit-full-screen{
+    width:100vw;height:100vh;max-height:none;aspect-ratio:auto;background:#000;border:0;
+  }
+  .block:fullscreen video,.block:-webkit-full-screen video{object-fit:contain}
+  .block:fullscreen .fsbtn,.block:-webkit-full-screen .fsbtn{opacity:1}
+  .block:fullscreen .fshint,.block:-webkit-full-screen .fshint{display:block}
+
+  .fshint{
+    position:absolute;top:18px;left:18px;z-index:4;display:none;
+    font-size:12px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.8);
+    background:rgba(0,0,0,.55);padding:9px 16px;border-radius:999px;pointer-events:none;
+  }
+
+  /* =====================================================================
+     BTB OVERVIEW — componentes nuevos, mismos tokens que el deck base
+     ===================================================================== */
+
+  .pageno{position:absolute;right:54px;bottom:16px;
+          font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--ink40);
+          font-variant-numeric:tabular-nums}
+
+  .sublead{font-size:34px;line-height:1.2;font-weight:400;letter-spacing:-.02em;color:var(--ink)}
+  .para{font-size:20px;line-height:1.45;font-weight:400;color:var(--ink60);max-width:900px}
+  .closing{font-size:38px;line-height:1.15;font-weight:700;letter-spacing:-.025em}
+  .rule{height:1px;background:var(--ink14);width:100%}
+
+  /* --- lista de puntos con viñeta cuadrada --- */
+  .points{display:flex;flex-direction:column}
+  .pt{display:grid;grid-template-columns:auto 1fr;gap:15px;align-items:start;
+      padding:12px 0;border-bottom:1px solid var(--ink14);
+      font-size:20px;line-height:1.3;letter-spacing:-.01em}
+  .pt:first-child{border-top:1px solid var(--ink14)}
+  .pt i{width:9px;height:9px;background:var(--ink);margin-top:8px;font-style:normal;display:block}
+
+  /* --- SLIDE 01 · portada con media --- */
+  .body.cover{grid-template-columns:1fr 560px}
+  .colL{display:flex;flex-direction:column;justify-content:center;min-height:0;gap:20px}
+  .colL .points{margin-top:4px}
+  .colL .note{margin-top:8px}
+
+  /* --- SLIDE 02 · una hora -> segmentos --- */
+  .body.stack{display:flex;flex-direction:column;gap:0;justify-content:center;padding-top:10px;padding-bottom:16px}
+  .dlabel{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--ink40);margin-bottom:12px}
+  .dnote{font-size:15px;font-weight:500;color:var(--ink60);margin-top:14px}
+
+  /* la barra del episodio: se lee de arriba hacia abajo, sin duraciones */
+  .longbar{position:relative;height:62px;background:var(--ink);display:flex;align-items:center;
+           padding-left:24px;overflow:hidden}
+  .longbar b{font-size:15px;font-weight:700;letter-spacing:.18em;color:var(--paper)}
+  .longbar i{position:absolute;top:0;bottom:0;border-left:1.5px dashed #6a6a6a}
+
+  /* la banda de bajada: una linea por segmento, con punta de flecha */
+  .drop{position:relative;height:66px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .drop .d{position:relative}
+  .drop .d::before{content:'';position:absolute;left:50%;top:0;bottom:11px;width:0;
+                   border-left:1.5px solid #c7c4ba;transform:translateX(-50%)}
+  .drop .d::after{content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+                  border-left:5px solid transparent;border-right:5px solid transparent;
+                  border-top:10px solid var(--ink)}
+  .drop .dtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+              background:var(--paper);padding:0 16px;
+              font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .chip{border:1.5px solid var(--ink);padding:13px 13px 12px;display:flex;flex-direction:column;gap:7px}
+  .chip b{font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.1}
+  .chip span{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  /* --- SLIDE 03 · cuatro formatos --- */
+  .fmtgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+  .fmt{display:flex;flex-direction:column;gap:0}
+  .fmt .thumb{aspect-ratio:16/9;background:var(--block);display:flex;align-items:center;
+              justify-content:center;margin-bottom:18px}
+  .fmt .thumb span{font-size:10px;font-weight:700;letter-spacing:.18em;color:#6d6d6d}
+  .fmt .fnum{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--ink40);
+             padding-top:14px;border-top:2px solid var(--ink)}
+  .fmt h3{font-size:25px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:11px}
+  .fmt p{font-size:16px;line-height:1.42;color:var(--ink60);margin-top:11px}
+
+  /* --- SLIDE 06 · flujo horizontal del episodio --- */
+  .hflow{display:flex;align-items:stretch}
+  .stage{flex:1;display:flex;flex-direction:column;min-width:0}
+  .stage .thumb{aspect-ratio:16/9;background:var(--block);display:flex;align-items:center;
+                justify-content:center;margin-bottom:17px}
+  .stage .thumb span{font-size:10px;font-weight:700;letter-spacing:.18em;color:#6d6d6d;
+                     text-align:center;padding:0 10px;line-height:1.4}
+  .stage .snum{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--paper);
+               display:flex;align-items:center;justify-content:center;
+               font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stage h3{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:13px}
+  .stage p{font-size:16px;line-height:1.4;color:var(--ink60);margin-top:10px}
+  .conn{flex:none;width:52px;display:flex;align-items:flex-start;justify-content:center;padding-top:56px}
+
+  /* --- SLIDE 07 · ramificacion de la distribucion --- */
+  .branch{display:grid;grid-template-columns:330px 104px 1fr;align-items:center}
+  .src{background:var(--ink);color:var(--paper);padding:30px 26px;display:flex;flex-direction:column;gap:12px}
+  .src b{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.025em}
+  .src span{font-size:12px;font-weight:700;letter-spacing:.16em;color:#9b9b9b}
+  .outs{display:grid;grid-template-rows:repeat(4,116px);gap:20px}
+  .out{display:grid;grid-template-columns:86px 1fr;gap:26px;align-items:center}
+  .ratio{border:1.5px solid var(--ink);height:56px;display:flex;align-items:center;justify-content:center;
+         font-size:14px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+  .ratio.sq{width:56px;height:56px;margin:0 auto}
+  .ratio.wide{width:86px;height:48px}
+  .out h3{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:-.025em}
+  .out p{font-size:16px;line-height:1.4;color:var(--ink60);margin-top:8px}
+
+  /* --- SLIDE 08 · el valor --- */
+  .vals{display:grid;grid-template-columns:repeat(5,1fr);gap:26px}
+  .val{display:flex;flex-direction:column;gap:14px;padding-top:16px;border-top:2px solid var(--ink)}
+  .val b{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .val p{font-size:18px;line-height:1.32;letter-spacing:-.01em}
+
+  /* el rail entero se centra contra la imagen, en vez de empezar arriba de todo
+     y hundir el ultimo bloque al piso (.inputblock trae margin-top:auto del CSS base) */
+  .rail{justify-content:center}
+  .rail .inputblock{margin-top:0;padding-top:44px}
+</style>
+</head>
+<body>
+
+<div id="viewport"><div id="stage"></div></div>
+<div id="hint">&larr; &rarr;  SLIDE   &middot;   SPACE  PLAY/PAUSE   &middot;   F  FULLSCREEN</div>
+
+<script>/* =========================================================================
+   BEHIND THE BUILD — reference deck
+   All content lives in SLIDES. Add, remove or reorder freely.
+   ========================================================================= */
+const DECK = { show:'BEHIND THE BUILD', logo:'btb-logo.png' };
+
+const SLIDES = [
+
+/* 01 ------------------------------------------------------------------ */
+{
+  type:'cover', section:'01 · THE SHOW',
+  title:'What is Behind the Build?',
+  lead:'The stories behind what founders are building.',
+  para:'A podcast born in Utah for founders, co-founders, and entrepreneurs. Hosted by Carlos and Matthew, the show explores technology, AI, and the real experience of building a business.',
+  points:[
+    'What founders are building.',
+    'How they’re building it.',
+    'What worked, what failed, and what changed along the way.'
+  ],
+  note:'We share the parts of the journey people rarely get to see.',
+  image:'host-intro.png', tag:'THE HOSTS', tagOn:true,
+  caption:'Carlos and Matthew'
+},
+
+/* 02 ------------------------------------------------------------------ */
+{
+  type:'split60', section:'02 · THE FORMAT',
+  title:'The New Format',
+  lead:'From one-hour episodes to bite-sized segments.',
+  para:'Each segment is a standalone piece of content — its own hook, topic, and takeaway. Segments publish on their own, or combine into a longer YouTube episode.',
+  why:[
+    'Easier to watch and share.',
+    'More content from every session.',
+    'Faster production and publishing.',
+    'A lighter ask for guests.',
+    'More room to test topics and formats.'
+  ]
+},
+
+/* 03 ------------------------------------------------------------------ */
+{
+  type:'cards', section:'03 · CONTENT',
+  title:'Our Content Formats',
+  lead:'Four recurring formats. One show.',
+  cards:[
+    ['AI Creative Videos','Original AI-generated videos featuring the hosts, built to open a topic or illustrate an idea.','SITCOM SCENE'],
+    ['Host Reactions','Carlos and Matthew react to tech news, AI releases, social posts, and product launches.','REACTION CLIP'],
+    ['Micro-Interviews','Short conversations with founders, focused on one idea, challenge, or product.','INTERVIEW CLIP'],
+    ['Key Takeaways','The hosts close with practical insights and lessons viewers can apply.','TAKEAWAY CARD']
+  ]
+},
+
+/* 04 ------------------------------------------------------------------ */
+{
+  type:'media', section:'04 · THE CREATIVE LAYER',
+  title:'The Creative Layer',
+  lead:'AI as part of the storytelling.',
+  video:'sitcom.mp4', tag:'EXAMPLE', tagOn:true,
+  caption:'A sitcom-style opening, made with the hosts’ AI character kits',
+  para:'Each episode can open with an original AI-generated video created by DevForce. It gives the show a recognizable identity — and shows what’s possible with AI.',
+  railLabel:'CREATIVE POSSIBILITIES',
+  points:[
+    'Sitcom-style openings.',
+    'Visual explanations of complex concepts.',
+    'Humorous takes on tech news.',
+    'Fictional scenarios featuring the hosts.'
+  ]
+},
+
+/* 05 ------------------------------------------------------------------ */
+{
+  type:'media', section:'05 · GUESTS',
+  title:'Micro-Interviews',
+  lead:'One guest. One topic. Up to five minutes.',
+  image:'deborah-interview.png', tag:'REFERENCE', tagOn:true,
+  caption:'A micro-interview from Episode 1',
+  railLabel:'WHAT A GUEST CAN DO',
+  points:[
+    'Show what they’re building.',
+    'Demo a product or a feature.',
+    'Share a challenge or an unexpected pivot.',
+    'Explain how they’re using AI.'
+  ],
+  note:'The short format makes it easier to bring in busy founders and recognizable voices.'
+},
+
+/* 06 ------------------------------------------------------------------ */
+{
+  type:'flow', section:'06 · EPISODE STRUCTURE',
+  title:'What an Episode Could Look Like',
+  lead:'A flexible structure built around the topic.',
+  stages:[
+    ['The Hook','AI-generated creative video by DevForce.','AI OPENING'],
+    ['The Reaction','Carlos and Matthew introduce and discuss the topic.','HOSTS ON CAMERA'],
+    ['The Guest','One or more founders share their experience.','GUEST SEGMENT'],
+    ['The Takeaway','The hosts highlight what viewers can learn or apply.','CLOSING NOTE']
+  ],
+  note:'Each segment stands on its own. The mix and the order change with the story.'
+},
+
+/* 07 ------------------------------------------------------------------ */
+{
+  type:'branch', section:'07 · DISTRIBUTION',
+  title:'How Content Is Distributed',
+  lead:'One recording. Multiple ways to watch.',
+  source:['One recording session','SOURCE'],
+  outs:[
+    ['16:9','wide','Full YouTube Episode','Several segments combined around one topic.'],
+    ['16:9','wide','Standalone YouTube Videos','Individual segments, up to five minutes each.'],
+    ['1:1','sq','Social Media Clips','Short, shareable cuts adapted for social feeds.'],
+    ['↗','sq','Guest Content','Ready-to-share clips for guests’ own networks.']
+  ]
+},
+
+/* 08 ------------------------------------------------------------------ */
+{
+  type:'values', section:'08 · THE VALUE',
+  title:'What Makes BTB Valuable?',
+  lead:'What should viewers walk away with?',
+  para:'Every segment should give the audience at least one of these.',
+  vals:[
+    'A new idea worth exploring.',
+    'A practical lesson from another founder.',
+    'A better understanding of emerging technology.',
+    'A tool or approach they can try themselves.',
+    'A fresh perspective on building a business.'
+  ],
+  closing:'The goal is to make every minute worth watching.'
+}
+
+];
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const stage = document.getElementById('stage');
+
+function mediaHTML(s,i){
+  if(s.video){
+    return '<video id="v' + i + '" src="' + encodeURI(s.video) + '" preload="metadata" playsinline controls controlslist="nodownload"></video>' +
+           '<div class="playover" data-play="' + i + '">' +
+             '<div class="playbtn"><svg width="36" height="40" viewBox="0 0 36 40"><path d="M0 0 L36 20 L0 40 Z" fill="#fff"/></svg></div>' +
+           '</div>' +
+           '<span class="fshint">ESC &middot; BACK TO THE PRESENTATION</span>' +
+           '<button type="button" class="fsbtn" data-fs aria-label="Full screen">' +
+             '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">' +
+               '<path d="M2 7 V2 H7 M13 2 H18 V7 M18 13 V18 H13 M7 18 H2 V13"/></svg>' +
+           '</button>';
+  }
+  if(s.image) return '<img class="still" src="' + encodeURI(s.image) + '" alt="">';
+  return '<div class="ph"><div class="t">' + esc(s.placeholder) + '</div>' +
+         '<div class="s">PLACEHOLDER</div></div>';
+}
+
+function captionHTML(s){
+  var label = s.tag || (s.video ? 'VIDEO' : 'TO PRODUCE');
+  var on = (s.tagOn || s.video) ? ' on' : '';
+  return '<div class="caption"><span class="tag' + on + '">' + esc(label) + '</span>' +
+         '<span class="txt">' + esc(s.caption) + '</span></div>';
+}
+
+function pointsHTML(list){
+  return '<div class="points">' + (list||[]).map(function(p){
+    return '<div class="pt"><i></i><div>' + esc(p) + '</div></div>';
+  }).join('') + '</div>';
+}
+
+var ARROW = '<svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true">' +
+            '<path d="M0 11 H30" stroke="#000" stroke-width="2"/>' +
+            '<path d="M27 4 L38 11 L27 18 Z" fill="#000"/></svg>';
+
+function bodyHTML(s,i){
+
+  if(s.type === 'cover'){
+    return '<div class="body cover">' +
+        '<div class="colL">' +
+          '<p class="sublead">' + esc(s.lead) + '</p>' +
+          '<p class="para">' + esc(s.para) + '</p>' +
+          pointsHTML(s.points) +
+          '<p class="note">' + esc(s.note) + '</p>' +
+        '</div>' +
+        '<div class="mediawrap">' +
+          '<div class="block">' + mediaHTML(s,i) + '</div>' + captionHTML(s) +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'media'){
+    return '<div class="body">' +
+        '<div class="mediawrap">' +
+          '<div class="block' + (s.fit === 'contain' ? ' contain' : '') + '">' + mediaHTML(s,i) + '</div>' +
+          captionHTML(s) +
+        '</div>' +
+        '<aside class="rail">' +
+          '<div><p class="sublead">' + esc(s.lead) + '</p>' +
+          (s.para ? '<p class="para" style="margin-top:18px">' + esc(s.para) + '</p>' : '') + '</div>' +
+          '<div class="inputblock">' +
+            '<div class="klabel">' + esc(s.railLabel) + '</div>' +
+            pointsHTML(s.points) +
+            (s.note ? '<p class="note" style="margin-top:22px">' + esc(s.note) + '</p>' : '') +
+          '</div>' +
+        '</aside>' +
+      '</div>';
+  }
+
+  if(s.type === 'split60'){
+    var chips = ['The Hook','The Reaction','The Guest','The Takeaway']
+      .map(function(c){ return '<div class="chip"><b>' + esc(c) + '</b><span>UP TO 5 MIN</span></div>'; }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<p class="para" style="margin-top:16px">' + esc(s.para) + '</p>' +
+        '<div style="margin-top:44px">' +
+          '<div class="longbar"><b>ONE LONG EPISODE</b>' +
+            '<i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i></div>' +
+          '<div class="drop">' +
+            '<div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div>' +
+            '<span class="dtag">SPLIT INTO SEGMENTS</span>' +
+          '</div>' +
+          '<div class="chips">' + chips + '</div>' +
+          '<div class="dnote">Publish one at a time, or combine them into a full episode.</div>' +
+        '</div>' +
+        '<div class="rule" style="margin-top:38px"></div>' +
+        '<div style="margin-top:26px"><div class="klabel" style="margin-bottom:16px">WHY THIS APPROACH?</div>' +
+          '<div class="reasons" style="grid-template-columns:repeat(5,1fr);gap:26px">' +
+            s.why.map(function(r){ return '<p class="reason">' + esc(r) + '</p>'; }).join('') +
+          '</div></div>' +
+      '</div>';
+  }
+
+  if(s.type === 'cards'){
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="fmtgrid" style="margin-top:40px">' +
+          s.cards.map(function(c,k){
+            return '<div class="fmt">' +
+              '<div class="thumb"><span>' + esc(c[2]) + '</span></div>' +
+              '<div class="fnum">FORMAT 0' + (k+1) + '</div>' +
+              '<h3>' + esc(c[0]) + '</h3><p>' + esc(c[1]) + '</p></div>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'flow'){
+    var html = '';
+    s.stages.forEach(function(st,k){
+      if(k) html += '<div class="conn">' + ARROW + '</div>';
+      html += '<div class="stage">' +
+        '<div class="thumb"><span>' + esc(st[2]) + '</span></div>' +
+        '<span class="snum">0' + (k+1) + '</span>' +
+        '<h3>' + esc(st[0]) + '</h3><p>' + esc(st[1]) + '</p></div>';
+    });
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="hflow" style="margin-top:36px">' + html + '</div>' +
+        '<p class="note" style="margin-top:34px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'branch'){
+    /* fan: 4 rows of 116px with 20px gaps -> centers at 58, 194, 330, 466 */
+    var cy = [58,194,330,466], H = 524;
+    var fan = '<svg width="104" height="' + H + '" viewBox="0 0 104 ' + H + '" aria-hidden="true">' +
+      '<path d="M0 262 H44" stroke="#000" stroke-width="2"/>' +
+      '<path d="M44 ' + cy[0] + ' V' + cy[3] + '" stroke="#c7c4ba" stroke-width="1.5"/>' +
+      cy.map(function(y){
+        return '<path d="M44 ' + y + ' H104" stroke="#c7c4ba" stroke-width="1.5"/>' +
+               '<circle cx="44" cy="' + y + '" r="3.5" fill="#000"/>';
+      }).join('') + '</svg>';
+
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="branch" style="margin-top:30px">' +
+          '<div class="src"><span>' + esc(s.source[1]) + '</span><b>' + esc(s.source[0]) + '</b></div>' +
+          '<div class="bfan">' + fan + '</div>' +
+          '<div class="outs">' +
+            s.outs.map(function(o){
+              return '<div class="out">' +
+                '<div class="ratio ' + o[1] + '">' + esc(o[0]) + '</div>' +
+                '<div><h3>' + esc(o[2]) + '</h3><p>' + esc(o[3]) + '</p></div></div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'values'){
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<p class="para" style="margin-top:14px">' + esc(s.para) + '</p>' +
+        '<div class="vals" style="margin-top:42px">' +
+          s.vals.map(function(v,k){
+            return '<div class="val"><b>0' + (k+1) + '</b><p>' + esc(v) + '</p></div>';
+          }).join('') +
+        '</div>' +
+        '<div class="rule" style="margin-top:46px"></div>' +
+        '<p class="closing" style="margin-top:28px">' + esc(s.closing) + '</p>' +
+      '</div>';
+  }
+
+  return '';
+}
+
+stage.innerHTML = SLIDES.map(function(s,i){
+  return '<section class="slide" data-i="' + i + '">' +
+    '<div class="head">' +
+      '<div><div class="eyebrow">' + esc(DECK.show + ' / ' + s.section) + '</div>' +
+      '<h1 class="bigtitle">' + esc(s.title) + '</h1></div>' +
+      (DECK.logo ? '<div class="logo"><img src="' + encodeURI(DECK.logo) + '" alt=""></div>' : '') +
+    '</div>' +
+    bodyHTML(s,i) +
+    '<div class="pageno">' + String(i+1).padStart(2,'0') + ' / ' + String(SLIDES.length).padStart(2,'0') + '</div>' +
+  '</section>';
+}).join('');
+
+/* scale the 1600x900 stage to the window */
+function fit(){
+  var k = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+  stage.style.transform = 'scale(' + k + ')';
+}
+window.addEventListener('resize', fit); fit();
+
+document.querySelectorAll('.bigtitle').forEach(function(el){
+  if(el.scrollWidth > 1180) el.classList.add('fit');
+});
+
+/* navigation */
+var cur = 0;
+var slides = [].slice.call(document.querySelectorAll('.slide'));
+slides[0].classList.add('active');
+
+function go(i){
+  if(i < 0 || i >= slides.length || i === cur) return;
+  var old = slides[cur].querySelector('video'); if(old) old.pause();
+  slides[cur].classList.remove('active');
+  cur = i; slides[cur].classList.add('active');
+}
+
+function videoFsElement(){
+  var el = document.fullscreenElement || document.webkitFullscreenElement;
+  return (el && el.classList && el.classList.contains('block')) ? el : null;
+}
+function toggleVideoFs(b){
+  if(videoFsElement() === b){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  else { (b.requestFullscreen || b.webkitRequestFullscreen).call(b); }
+}
+
+document.addEventListener('click', function(e){
+  var fs = e.target.closest('[data-fs]');
+  if(fs){ toggleVideoFs(fs.closest('.block')); return; }
+  var p = e.target.closest('[data-play]');
+  if(p){ var v = document.getElementById('v' + p.dataset.play); p.classList.add('hidden'); v.play(); }
+});
+
+document.addEventListener('keydown', function(e){
+  if(videoFsElement() && e.key !== ' ') return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); go(cur+1); }
+  else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); go(cur-1); }
+  else if(e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if(e.key === 'End'){ e.preventDefault(); go(slides.length-1); }
+  else if(e.key === ' '){
+    var v = slides[cur].querySelector('video');
+    if(v){ e.preventDefault(); var ov = slides[cur].querySelector('.playover');
+      if(v.paused){ if(ov) ov.classList.add('hidden'); v.play(); } else { v.pause(); } }
+  }
+  else if(e.key === 'f' || e.key === 'F'){
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }
+});
+
+document.querySelectorAll('video').forEach(function(v){
+  var ov = v.parentElement.querySelector('.playover');
+  v.addEventListener('ended', function(){ if(ov) ov.classList.remove('hidden'); });
+  v.addEventListener('play',  function(){ if(ov) ov.classList.add('hidden'); });
+});
+
+setTimeout(function(){ document.getElementById('hint').classList.add('fade'); }, 5000);
+</script>
+</body>
+</html>
