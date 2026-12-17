@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Behind the Build — The Show</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -303,6 +303,156 @@
                  padding-top:14px;border-top:2px solid var(--ink)}
   .kititem h3{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:11px}
   .kititem p{font-size:16px;line-height:1.42;color:var(--ink60);margin-top:11px}
+
+  /* --- SLIDE 09 · como trabajamos juntos --- */
+  .work{display:grid;grid-template-columns:1fr 1fr;gap:72px}
+  .wcol .who{font-size:28px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+  .wcol .role{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--ink40);margin-top:7px}
+  .wtasks{margin-top:18px}
+  .wtask{display:grid;grid-template-columns:124px 1fr;gap:18px;align-items:baseline;
+         padding:11px 0;border-bottom:1px solid var(--ink14)}
+  .wtask:first-child{border-top:2px solid var(--ink)}
+  .wtask b{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .wtask span{font-size:16px;line-height:1.35;color:var(--ink60)}
+
+  .slot{display:grid;grid-template-columns:288px 1fr;gap:44px;align-items:center;
+        background:var(--ink);color:var(--paper);padding:26px 30px}
+  .slot .when{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+  .slot .wlab{font-size:11px;font-weight:700;letter-spacing:.18em;color:#9b9b9b;margin-bottom:9px}
+  .slot .opts{display:grid;grid-template-columns:1fr 1fr;gap:38px}
+  .slot .opt b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .slot .opt span{display:block;font-size:15px;line-height:1.35;color:#b0b0b0;margin-top:5px}
+
+  /* =====================================================================
+     CUALQUIER TELEFONO  (angosto O bajo)
+     El escenario fijo de 1600x900 se escala con min(w/1600, h/900). Para
+     que el cuerpo de 20px se lea hace falta k >= 0,55, o sea 880px de
+     ancho Y 500px de alto. Abajo de eso el texto cae a 5-9px reales
+     (a 390px da 4,9px), asi que se abandona la diapositiva y se arma una
+     pagina normal: slides apiladas, tipografia de verdad, se scrollea.
+     La condicion de ALTO es la que cubre el telefono acostado (844x390).
+     ===================================================================== */
+@media (max-width:879px),(max-height:499px){
+
+  html,body{height:auto;overflow:visible}
+  body{display:block;-webkit-text-size-adjust:100%}
+  #viewport{position:static;display:block}
+  #stage{width:100%;height:auto;transform:none !important;display:block}
+  #hint{display:none}
+
+  /* todas visibles, una abajo de la otra */
+  .slide,.slide.active{position:relative;inset:auto;display:block;
+                       padding:34px 20px 30px;border-bottom:1px solid var(--ink14)}
+  .slide:last-child{border-bottom:0}
+
+  .head{gap:16px;margin-bottom:22px}
+  .eyebrow{font-size:11px;letter-spacing:.14em}
+  .bigtitle,.bigtitle.fit{font-size:31px;margin-top:9px;letter-spacing:-.025em}
+  .logo{padding:8px 10px}
+  .logo img{width:42px}
+
+  /* una sola columna en todo */
+  .body,.body.cover,.body.stack,.body.intro{display:block;padding:0}
+  .mediawrap{margin-bottom:22px}
+  .rail,.colL{display:block}
+  .rail .inputblock{margin:26px 0 0;padding-top:0}
+  .colL .note{margin-top:18px}
+
+  .sublead{font-size:20px;line-height:1.25}
+  .para{font-size:15px;line-height:1.5;margin-top:12px}
+  .lead{font-size:18px;line-height:1.45}
+  .note{font-size:14px;margin-top:18px !important}
+  .closing{font-size:23px;margin-top:22px !important}
+  .klabel{font-size:12px;letter-spacing:.14em;margin-bottom:12px}
+  .idea,.question{font-size:19px;line-height:1.3}
+  .caption{padding-top:13px;gap:10px}
+  .caption .txt{font-size:15px}
+  .tag{font-size:10px;padding:5px 8px}
+  .pageno{position:static;display:block;text-align:right;margin-top:24px;font-size:11px}
+  .rule{margin-top:26px !important}
+  .dlabel{font-size:11px}
+  .dnote{font-size:14px}
+
+  .points{margin-top:0}
+  .pt{font-size:15px;padding:10px 0;gap:12px}
+  .pt i{width:7px;height:7px;margin-top:6px}
+
+  /* 02 — la barra y los segmentos */
+  .longbar{height:50px;padding-left:16px}
+  .longbar b{font-size:12px;letter-spacing:.14em}
+  .longbar i{display:none}
+  .drop{height:44px}
+  .drop .d{display:none}
+  .dtag{font-size:10px}
+  .chips{grid-template-columns:1fr 1fr;gap:10px}
+  .chip{padding:11px 10px}
+  .chip b{font-size:14px}
+  .reasons{grid-template-columns:1fr !important;gap:0 !important}
+  .reason{font-size:15px;line-height:1.35;padding:10px 0;border-bottom:1px solid var(--ink14)}
+
+  /* 03 — formatos */
+  .fmtgrid{grid-template-columns:1fr 1fr;gap:20px}
+  .fmt .thumb{margin-bottom:12px}
+  .fmt .thumb span{font-size:9px;letter-spacing:.12em}
+  .fmt .fnum{font-size:10px;padding-top:10px}
+  .fmt h3{font-size:18px;margin-top:8px}
+  .fmt p{font-size:14px;margin-top:8px}
+
+  /* 06 — el kit */
+  .kit{grid-template-columns:1fr 1fr;gap:22px}
+  .kitbadges{height:58px;margin-bottom:13px;gap:8px}
+  .fmtbox{transform:scale(.78);transform-origin:left bottom}
+  .kitbadges.col .fmtbox{transform:scale(.84);transform-origin:left bottom}
+  .kititem .knum{font-size:10px;padding-top:10px}
+  .kititem h3{font-size:18px;margin-top:8px}
+  .kititem p{font-size:14px;margin-top:8px}
+
+  /* 07 — el flujo del episodio, en vertical */
+  .hflow{flex-direction:column;gap:22px}
+  .conn{display:none}
+  .stage .thumb{margin-bottom:12px}
+  .stage h3{font-size:19px;margin-top:10px}
+  .stage p{font-size:14px;margin-top:7px}
+
+  /* 08 — la distribucion, sin abanico */
+  .branch{display:block}
+  .bfan{display:none}
+  .src{padding:22px 20px;margin-bottom:22px}
+  .src b{font-size:23px}
+  .outs{display:block}
+  .out{display:grid;grid-template-columns:76px 1fr;gap:16px;
+       padding:14px 0;border-bottom:1px solid var(--ink14)}
+  .out:first-child{border-top:1px solid var(--ink14)}
+  .ratio{height:44px;font-size:12px}
+  .ratio.sq{width:44px;height:44px}
+  .ratio.wide{width:70px;height:40px}
+  .out h3{font-size:18px}
+  .out p{font-size:14px;margin-top:5px}
+
+  /* 09 — como trabajamos */
+  .work{grid-template-columns:1fr;gap:28px}
+  .wcol .who{font-size:22px}
+  .wtask{grid-template-columns:96px 1fr;gap:12px;padding:9px 0}
+  .wtask b{font-size:14px}
+  .wtask span{font-size:14px}
+  .slot{display:block;padding:20px 18px}
+  .slot .when{font-size:21px}
+  .slot .opts{grid-template-columns:1fr;gap:16px;margin-top:18px}
+  .slot .opt b{font-size:14px}
+  .slot .opt span{font-size:13px}
+
+  /* 10 — el valor */
+  .vals{grid-template-columns:1fr 1fr;gap:18px}
+  .val{padding-top:12px}
+  .val b{font-size:25px}
+  .val p{font-size:15px}
+}
+
+/* telefonos muy angostos: todo a una columna */
+@media (max-width:430px),((max-height:499px) and (max-width:900px)){
+  .fmtgrid,.kit,.vals,.chips{grid-template-columns:1fr}
+  .kitbadges{height:auto;margin-bottom:12px}
+}
 </style>
 </head>
 <body>
@@ -449,7 +599,33 @@ const SLIDES = [
 
 /* 09 ------------------------------------------------------------------ */
 {
-  type:'values', section:'09 · THE VALUE',
+  type:'work', section:'09 · HOW WE WORK',
+  title:'How We’ll Work Together',
+  lead:'Simple, flexible, and easy to repeat.',
+  cols:[
+    ['Carlos','HOST & COMMUNITY',[
+      ['Recording','Join the Friday slot.'],
+      ['Topics','Share news and trends worth discussing.'],
+      ['Guests','Introduce founders from Start School and Silicon Slopes.']
+    ]],
+    ['DevForce','CREATIVE & PRODUCTION',[
+      ['Planning','Bring the ideas and topics for each episode.'],
+      ['Production','Build the segments, AI videos, and materials.'],
+      ['Guests','Reach out and coordinate availability.'],
+      ['Recording','Run the session.'],
+      ['Delivery','Edit and deliver, social clips included.']
+    ]]
+  ],
+  slot:['WEEKLY SLOT','Fridays, 7 AM MST',[
+    ['Guest segments','Short, focused conversations with founders.'],
+    ['Host-only segments','Five-minute reactions between Carlos and Matthew.']
+  ]],
+  note:'Either way we keep publishing — even when a guest can’t make it.'
+},
+
+/* 10 ------------------------------------------------------------------ */
+{
+  type:'values', section:'10 · THE VALUE',
   title:'What Makes BTB Valuable?',
   lead:'What should viewers walk away with?',
   para:'Every segment should give the audience at least one of these.',
@@ -578,6 +754,30 @@ function bodyHTML(s,i){
       '</div>';
   }
 
+  if(s.type === 'work'){
+    var cols = s.cols.map(function(col){
+      return '<div class="wcol">' +
+        '<div class="who">' + esc(col[0]) + '</div>' +
+        '<div class="role">' + esc(col[1]) + '</div>' +
+        '<div class="wtasks">' + col[2].map(function(t){
+          return '<div class="wtask"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    var opts = s.slot[2].map(function(o){
+      return '<div class="opt"><b>' + esc(o[0]) + '</b><span>' + esc(o[1]) + '</span></div>';
+    }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="work" style="margin-top:34px">' + cols + '</div>' +
+        '<div class="slot" style="margin-top:38px">' +
+          '<div><div class="wlab">' + esc(s.slot[0]) + '</div>' +
+          '<div class="when">' + esc(s.slot[1]) + '</div></div>' +
+          '<div class="opts">' + opts + '</div>' +
+        '</div>' +
+        '<p class="note" style="margin-top:20px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
   if(s.type === 'kit'){
     return '<div class="body stack">' +
         '<p class="sublead">' + esc(s.lead) + '</p>' +
@@ -672,6 +872,8 @@ stage.innerHTML = SLIDES.map(function(s,i){
 
 /* scale the 1600x900 stage to the window */
 function fit(){
+  /* abajo de 820px manda el CSS: la pagina se apila y se scrollea, sin escalar */
+  if(window.innerWidth < 880 || window.innerHeight < 500){ stage.style.transform = ''; return; }
   var k = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
   stage.style.transform = 'scale(' + k + ')';
 }
