@@ -1,0 +1,964 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Behind the Build — For Carlos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#fbfaf6;
+    --ink:#000;
+    --ink60:#5c5c5c;
+    --ink40:#8c8c8c;
+    --ink14:#d9d7d0;
+    --block:#111;
+    --red:#d8372a;
+    --sans:'Inter','Inter var',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--paper);
+    font-family:var(--sans);
+    font-optical-sizing:auto;
+    color:var(--ink);
+    overflow:hidden;display:flex;align-items:center;justify-content:center;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  /* fixed 1600x900 stage, scaled to fill the viewport */
+  #viewport{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+  #stage{
+    width:1600px;height:900px;flex:none;      /* flex:none — never let it shrink */
+    transform-origin:center center;position:relative;
+    background:var(--paper);overflow:hidden;
+  }
+
+  .slide{position:absolute;inset:0;display:none;flex-direction:column;padding:44px 54px 40px 54px}
+  .slide.active{display:flex}
+
+  /* ---------- header ---------- */
+  .head{display:flex;align-items:flex-start;justify-content:space-between;gap:40px;flex:none}
+  .eyebrow{font-size:20px;font-weight:700;letter-spacing:.06em;color:var(--ink)}
+  .bigtitle{font-size:66px;font-weight:700;line-height:1.02;letter-spacing:-.03em;margin-top:14px}
+  .bigtitle.fit{font-size:54px}
+  .logo{background:var(--ink);padding:13px 17px;flex:none;display:flex;align-items:center}
+  .logo img{width:70px;height:auto;display:block}
+
+  /* ---------- body: media + rail ---------- */
+  .body{flex:1;display:grid;grid-template-columns:1fr 500px;gap:58px;padding-top:30px;min-height:0}
+
+  .mediawrap{display:flex;flex-direction:column;justify-content:center;min-height:0}
+  .block{
+    position:relative;width:100%;aspect-ratio:16/9;max-height:100%;
+    background:var(--block);overflow:hidden;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .block video,.block .still{width:100%;height:100%;object-fit:cover;background:var(--block);display:block}
+  .block.contain{aspect-ratio:auto;height:100%;background:#fff;border:1px solid var(--ink14)}
+  .block.contain .still{object-fit:contain;background:#fff}
+
+  .playover{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+            background:rgba(0,0,0,.42);cursor:pointer;transition:background .18s ease}
+  .playover:hover{background:rgba(0,0,0,.24)}
+  .playover.hidden{display:none}
+  .playbtn{width:104px;height:104px;border-radius:50%;background:var(--red);
+           display:flex;align-items:center;justify-content:center;
+           box-shadow:0 14px 40px rgba(0,0,0,.4);transition:transform .18s ease}
+  .playover:hover .playbtn{transform:scale(1.07)}
+  .playbtn svg{margin-left:7px}
+
+  .ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;
+      color:#bdbdbd;text-align:center}
+  .ph .t{font-size:27px;font-weight:400}
+  .ph .s{font-size:14px;font-weight:700;letter-spacing:.18em;color:#6d6d6d}
+
+  .caption{display:flex;align-items:center;gap:14px;padding-top:20px;flex:none}
+  .caption .txt{font-size:24px;font-weight:400;color:var(--ink)}
+  .tag{font-size:12px;font-weight:700;letter-spacing:.14em;flex:none;
+       border:1.5px solid var(--ink14);border-radius:3px;padding:6px 10px;color:var(--ink40)}
+  .tag.on{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+
+
+  /* ---------- right rail ---------- */
+  .rail{display:flex;flex-direction:column;min-height:0}
+  .klabel{font-size:19px;font-weight:700;letter-spacing:.06em;color:var(--ink);margin-bottom:18px}
+  .idea{font-size:34px;line-height:1.22;font-weight:400;letter-spacing:-.015em;color:var(--ink)}
+  .inputblock{margin-top:auto;padding-top:48px}
+  .question{font-size:34px;line-height:1.22;font-weight:700;letter-spacing:-.02em;color:var(--ink)}
+  .counter{margin-top:26px;padding-top:16px;border-top:1px solid var(--ink14);
+           font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--ink40)}
+
+
+  /* ---------- process slide: vertical clip + step flow ---------- */
+  .body.workflow{grid-template-columns:336px 1fr;gap:60px}
+  .block.portrait{aspect-ratio:824/1464;background:#111}
+  .block.portrait .still,.block.portrait video{object-fit:contain}
+
+  .flow{display:flex;flex-direction:column;margin-top:4px}
+  .step{display:grid;grid-template-columns:36px 290px 1fr;gap:20px;padding-bottom:26px;position:relative}
+  .step:last-child{padding-bottom:0}
+  .step:not(:last-child)::before{
+    content:'';position:absolute;left:17px;top:40px;bottom:-2px;width:1.5px;background:#c7c4ba;
+  }
+  .num{
+    width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--paper);
+    display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;position:relative;z-index:1;
+  }
+  .step.next .num{background:var(--paper);color:var(--ink);border:1.5px solid var(--ink)}
+  .step h3{font-size:21px;font-weight:700;line-height:1.2;letter-spacing:-.015em;padding-top:7px}
+  .step p{font-size:17px;line-height:1.4;color:var(--ink60);padding-top:8px}
+  .step.next h3{display:flex;align-items:baseline;gap:10px}
+  .step.next h3 em{font-style:normal;font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  /* ---------- intro slide ---------- */
+  .body.intro{display:flex;flex-direction:column;justify-content:center;gap:32px;padding-top:0;padding-bottom:22px}
+  .lead{font-size:30px;line-height:1.4;font-weight:400;letter-spacing:-.015em;max-width:1180px}
+  .why .klabel{margin-bottom:14px}
+  .reasons{display:grid;grid-template-columns:repeat(3,1fr);gap:34px}
+  .reason{font-size:20px;line-height:1.35;font-weight:400;letter-spacing:-.01em}
+  .note{font-size:19px;font-weight:400;color:var(--ink60)}
+
+  /* ---------- one hour -> many clips diagram ---------- */
+  .diagram{display:grid;grid-template-columns:340px 120px 1fr;align-items:center;gap:0}
+  .dlabel{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--ink40);margin-bottom:12px}
+  .shot{width:100%;height:auto;display:block;margin-bottom:12px;background:#111}
+  .dnote{font-size:15px;font-weight:500;color:var(--ink60);margin-top:12px}
+
+  .hourbar{
+    height:44px;background:var(--ink);display:flex;align-items:center;justify-content:center;
+    color:var(--paper);font-size:13px;font-weight:700;letter-spacing:.16em;
+  }
+  .ticks{
+    display:flex;justify-content:space-between;margin-top:7px;
+    font-size:12px;font-weight:600;color:var(--ink40);font-variant-numeric:tabular-nums;
+  }
+  .ticks span{position:relative;padding-top:7px}
+  .ticks span::before{content:'';position:absolute;top:0;left:50%;width:1px;height:5px;background:var(--ink14)}
+  .ticks span:first-child::before{left:0}
+  .ticks span:last-child::before{left:auto;right:0}
+
+  .darrow{display:flex;flex-direction:column;align-items:center;gap:9px;padding:0 18px}
+  .darrow svg{display:block}
+  .darrow span{font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40);text-align:center;line-height:1.35}
+
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+  .card{display:flex;flex-direction:column;gap:9px}
+  .card img{width:100%;height:auto;display:block;background:#111}
+  .card span{
+    font-size:11px;font-weight:700;letter-spacing:.11em;color:var(--ink60);
+    text-align:center;line-height:1.3;
+  }
+
+
+  /* ---------- hint ---------- */
+  #hint{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:50;
+        font-size:12px;font-weight:600;letter-spacing:.09em;color:var(--ink40);
+        background:rgba(251,250,246,.92);padding:7px 16px;border-radius:20px;
+        transition:opacity .5s ease;pointer-events:none}
+  #hint.fade{opacity:0}
+  /* ---------- video fullscreen ---------- */
+  .fsbtn{
+    position:absolute;top:12px;right:12px;z-index:4;
+    width:44px;height:44px;border:0;border-radius:6px;cursor:pointer;
+    background:rgba(0,0,0,.55);color:#fff;
+    display:flex;align-items:center;justify-content:center;
+    opacity:0;transition:opacity .15s ease,background .15s ease;
+  }
+  .block:hover .fsbtn{opacity:1}
+  .fsbtn:hover{background:rgba(0,0,0,.82)}
+  .fsbtn:focus-visible{opacity:1;outline:2px solid #fff;outline-offset:2px}
+
+  .block:fullscreen,.block:-webkit-full-screen{
+    width:100vw;height:100vh;max-height:none;aspect-ratio:auto;background:#000;border:0;
+  }
+  .block:fullscreen video,.block:-webkit-full-screen video{object-fit:contain}
+  .block:fullscreen .fsbtn,.block:-webkit-full-screen .fsbtn{opacity:1}
+  .block:fullscreen .fshint,.block:-webkit-full-screen .fshint{display:block}
+
+  .fshint{
+    position:absolute;top:18px;left:18px;z-index:4;display:none;
+    font-size:12px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.8);
+    background:rgba(0,0,0,.55);padding:9px 16px;border-radius:999px;pointer-events:none;
+  }
+
+  /* =====================================================================
+     BTB OVERVIEW — componentes nuevos, mismos tokens que el deck base
+     ===================================================================== */
+
+  .pageno{position:absolute;right:54px;bottom:16px;
+          font-size:12px;font-weight:700;letter-spacing:.18em;color:var(--ink40);
+          font-variant-numeric:tabular-nums}
+
+  .sublead{font-size:34px;line-height:1.2;font-weight:400;letter-spacing:-.02em;color:var(--ink)}
+  .para{font-size:20px;line-height:1.45;font-weight:400;color:var(--ink60);max-width:900px}
+  .closing{font-size:38px;line-height:1.15;font-weight:700;letter-spacing:-.025em}
+  .rule{height:1px;background:var(--ink14);width:100%}
+
+  /* --- lista de puntos con viñeta cuadrada --- */
+  .points{display:flex;flex-direction:column}
+  .pt{display:grid;grid-template-columns:auto 1fr;gap:15px;align-items:start;
+      padding:12px 0;border-bottom:1px solid var(--ink14);
+      font-size:20px;line-height:1.3;letter-spacing:-.01em}
+  .pt:first-child{border-top:1px solid var(--ink14)}
+  .pt i{width:9px;height:9px;background:var(--ink);margin-top:8px;font-style:normal;display:block}
+
+  /* --- SLIDE 01 · portada con media --- */
+  .body.cover{grid-template-columns:1fr 560px}
+  .colL{display:flex;flex-direction:column;justify-content:center;min-height:0;gap:20px}
+  .colL .points{margin-top:4px}
+  .colL .note{margin-top:8px}
+
+  /* --- SLIDE 02 · una hora -> segmentos --- */
+  .body.stack{display:flex;flex-direction:column;gap:0;justify-content:center;padding-top:10px;padding-bottom:16px}
+  .dlabel{font-size:12px;font-weight:700;letter-spacing:.16em;color:var(--ink40);margin-bottom:12px}
+  .dnote{font-size:15px;font-weight:500;color:var(--ink60);margin-top:14px}
+
+  /* la barra del episodio: se lee de arriba hacia abajo, sin duraciones */
+  .longbar{position:relative;height:62px;background:var(--ink);display:flex;align-items:center;
+           padding-left:24px;overflow:hidden}
+  .longbar b{font-size:15px;font-weight:700;letter-spacing:.18em;color:var(--paper)}
+  .longbar i{position:absolute;top:0;bottom:0;border-left:1.5px dashed #6a6a6a}
+
+  /* la banda de bajada: una linea por segmento, con punta de flecha */
+  .drop{position:relative;height:66px;display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .drop .d{position:relative}
+  .drop .d::before{content:'';position:absolute;left:50%;top:0;bottom:11px;width:0;
+                   border-left:1.5px solid #c7c4ba;transform:translateX(-50%)}
+  .drop .d::after{content:'';position:absolute;left:50%;bottom:0;transform:translateX(-50%);
+                  border-left:5px solid transparent;border-right:5px solid transparent;
+                  border-top:10px solid var(--ink)}
+  .drop .dtag{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+              background:var(--paper);padding:0 16px;
+              font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  .chips{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+  .chip{border:1.5px solid var(--ink);padding:13px 13px 12px;display:flex;flex-direction:column;gap:7px}
+  .chip b{font-size:16px;font-weight:700;letter-spacing:-.015em;line-height:1.1}
+  .chip span{font-size:10px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+
+  /* --- SLIDE 03 · cuatro formatos --- */
+  .fmtgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+  .fmt{display:flex;flex-direction:column;gap:0}
+  .fmt .thumb{aspect-ratio:16/9;background:var(--block);display:flex;align-items:center;
+              justify-content:center;margin-bottom:18px}
+  .fmt .thumb span{font-size:10px;font-weight:700;letter-spacing:.18em;color:#6d6d6d}
+  .fmt .fnum{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--ink40);
+             padding-top:14px;border-top:2px solid var(--ink)}
+  .fmt h3{font-size:25px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:11px}
+  .fmt p{font-size:16px;line-height:1.42;color:var(--ink60);margin-top:11px}
+
+  /* --- SLIDE 06 · flujo horizontal del episodio --- */
+  .hflow{display:flex;align-items:stretch}
+  .stage{flex:1;display:flex;flex-direction:column;min-width:0}
+  .stage .thumb{aspect-ratio:16/9;background:var(--block);display:flex;align-items:center;
+                justify-content:center;margin-bottom:17px}
+  .stage .thumb span{font-size:10px;font-weight:700;letter-spacing:.18em;color:#6d6d6d;
+                     text-align:center;padding:0 10px;line-height:1.4}
+  .stage .snum{width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--paper);
+               display:flex;align-items:center;justify-content:center;
+               font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+  .stage h3{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:13px}
+  .stage p{font-size:16px;line-height:1.4;color:var(--ink60);margin-top:10px}
+  .conn{flex:none;width:52px;display:flex;align-items:flex-start;justify-content:center;padding-top:56px}
+
+  /* --- SLIDE 07 · ramificacion de la distribucion --- */
+  .branch{display:grid;grid-template-columns:330px 104px 1fr;align-items:center}
+  .src{background:var(--ink);color:var(--paper);padding:30px 26px;display:flex;flex-direction:column;gap:12px}
+  .src b{font-size:30px;font-weight:700;line-height:1.08;letter-spacing:-.025em}
+  .src span{font-size:12px;font-weight:700;letter-spacing:.16em;color:#9b9b9b}
+  .outs{display:grid;grid-template-rows:repeat(4,116px);gap:20px}
+  .out{display:grid;grid-template-columns:86px 1fr;gap:26px;align-items:center}
+  .ratio{border:1.5px solid var(--ink);height:56px;display:flex;align-items:center;justify-content:center;
+         font-size:14px;font-weight:700;letter-spacing:.06em;font-variant-numeric:tabular-nums}
+  .ratio.sq{width:56px;height:56px;margin:0 auto}
+  .ratio.wide{width:86px;height:48px}
+  .out h3{font-size:23px;font-weight:700;line-height:1.1;letter-spacing:-.025em}
+  .out p{font-size:16px;line-height:1.4;color:var(--ink60);margin-top:8px}
+
+  /* --- SLIDE 08 · el valor --- */
+  .vals{display:grid;grid-template-columns:repeat(5,1fr);gap:26px}
+  .val{display:flex;flex-direction:column;gap:14px;padding-top:16px;border-top:2px solid var(--ink)}
+  .val b{font-size:34px;font-weight:700;letter-spacing:-.03em;line-height:1}
+  .val p{font-size:18px;line-height:1.32;letter-spacing:-.01em}
+
+  /* el rail entero se centra contra la imagen, en vez de empezar arriba de todo
+     y hundir el ultimo bloque al piso (.inputblock trae margin-top:auto del CSS base) */
+  .rail{justify-content:center}
+  .rail .inputblock{margin-top:0;padding-top:44px}
+
+  /* --- SLIDE 06 · el kit que se lleva el invitado --- */
+  .kit{display:grid;grid-template-columns:repeat(4,1fr);gap:28px}
+  .kititem{display:flex;flex-direction:column}
+  .kitbadges{display:flex;align-items:flex-end;gap:11px;height:78px;margin-bottom:18px}
+  .kitbadges.col{flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:9px}
+  .fmtbox{border:1.5px solid var(--ink);display:flex;align-items:center;justify-content:center;
+          font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--ink);
+          font-variant-numeric:tabular-nums;flex:none}
+  .kititem .knum{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--ink40);
+                 padding-top:14px;border-top:2px solid var(--ink)}
+  .kititem h3{font-size:24px;font-weight:700;line-height:1.1;letter-spacing:-.025em;margin-top:11px}
+  .kititem p{font-size:16px;line-height:1.42;color:var(--ink60);margin-top:11px}
+
+  /* --- SLIDE 09 · como trabajamos juntos --- */
+  .work{display:grid;grid-template-columns:1fr 1fr;gap:72px}
+  .wcol .who{font-size:28px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+  .wcol .role{font-size:11px;font-weight:700;letter-spacing:.18em;color:var(--ink40);margin-top:7px}
+  .wtasks{margin-top:18px}
+  .wtask{display:grid;grid-template-columns:124px 1fr;gap:18px;align-items:baseline;
+         padding:11px 0;border-bottom:1px solid var(--ink14)}
+  .wtask:first-child{border-top:2px solid var(--ink)}
+  .wtask b{font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .wtask span{font-size:16px;line-height:1.35;color:var(--ink60)}
+
+  .slot{display:grid;grid-template-columns:288px 1fr;gap:44px;align-items:center;
+        background:var(--ink);color:var(--paper);padding:26px 30px}
+  .slot .when{font-size:27px;font-weight:700;letter-spacing:-.025em;line-height:1.1}
+  .slot .wlab{font-size:11px;font-weight:700;letter-spacing:.18em;color:#9b9b9b;margin-bottom:9px}
+  .slot .opts{display:grid;grid-template-columns:1fr 1fr;gap:38px}
+  .slot .opt b{display:block;font-size:16px;font-weight:700;letter-spacing:-.01em}
+  .slot .opt span{display:block;font-size:15px;line-height:1.35;color:#b0b0b0;margin-top:5px}
+
+  /* =====================================================================
+     CUALQUIER TELEFONO  (angosto O bajo)
+     El escenario fijo de 1600x900 se escala con min(w/1600, h/900). Para
+     que el cuerpo de 20px se lea hace falta k >= 0,55, o sea 880px de
+     ancho Y 500px de alto. Abajo de eso el texto cae a 5-9px reales
+     (a 390px da 4,9px), asi que se abandona la diapositiva y se arma una
+     pagina normal: slides apiladas, tipografia de verdad, se scrollea.
+     La condicion de ALTO es la que cubre el telefono acostado (844x390).
+     ===================================================================== */
+@media (max-width:879px),(max-height:499px){
+
+  html,body{height:auto;overflow:visible}
+  body{display:block;-webkit-text-size-adjust:100%}
+  #viewport{position:static;display:block}
+  #stage{width:100%;height:auto;transform:none !important;display:block}
+  #hint{display:none}
+
+  /* todas visibles, una abajo de la otra */
+  .slide,.slide.active{position:relative;inset:auto;display:block;
+                       padding:34px 20px 30px;border-bottom:1px solid var(--ink14)}
+  .slide:last-child{border-bottom:0}
+
+  .head{gap:16px;margin-bottom:22px}
+  .eyebrow{font-size:11px;letter-spacing:.14em}
+  .bigtitle,.bigtitle.fit{font-size:31px;margin-top:9px;letter-spacing:-.025em}
+  .logo{padding:8px 10px}
+  .logo img{width:42px}
+
+  /* una sola columna en todo */
+  .body,.body.cover,.body.stack,.body.intro{display:block;padding:0}
+  .mediawrap{margin-bottom:22px}
+  .rail,.colL{display:block}
+  .rail .inputblock{margin:26px 0 0;padding-top:0}
+  .colL .note{margin-top:18px}
+
+  .sublead{font-size:20px;line-height:1.25}
+  .para{font-size:15px;line-height:1.5;margin-top:12px}
+  .lead{font-size:18px;line-height:1.45}
+  .note{font-size:14px;margin-top:18px !important}
+  .closing{font-size:23px;margin-top:22px !important}
+  .klabel{font-size:12px;letter-spacing:.14em;margin-bottom:12px}
+  .idea,.question{font-size:19px;line-height:1.3}
+  .caption{padding-top:13px;gap:10px}
+  .caption .txt{font-size:15px}
+  .tag{font-size:10px;padding:5px 8px}
+  .pageno{position:static;display:block;text-align:right;margin-top:24px;font-size:11px}
+  .rule{margin-top:26px !important}
+  .dlabel{font-size:11px}
+  .dnote{font-size:14px}
+
+  .points{margin-top:0}
+  .pt{font-size:15px;padding:10px 0;gap:12px}
+  .pt i{width:7px;height:7px;margin-top:6px}
+
+  /* 02 — la barra y los segmentos */
+  .longbar{height:50px;padding-left:16px}
+  .longbar b{font-size:12px;letter-spacing:.14em}
+  .longbar i{display:none}
+  .drop{height:44px}
+  .drop .d{display:none}
+  .dtag{font-size:10px}
+  .chips{grid-template-columns:1fr 1fr;gap:10px}
+  .chip{padding:11px 10px}
+  .chip b{font-size:14px}
+  .reasons{grid-template-columns:1fr !important;gap:0 !important}
+  .reason{font-size:15px;line-height:1.35;padding:10px 0;border-bottom:1px solid var(--ink14)}
+
+  /* 03 — formatos */
+  .fmtgrid{grid-template-columns:1fr 1fr;gap:20px}
+  .fmt .thumb{margin-bottom:12px}
+  .fmt .thumb span{font-size:9px;letter-spacing:.12em}
+  .fmt .fnum{font-size:10px;padding-top:10px}
+  .fmt h3{font-size:18px;margin-top:8px}
+  .fmt p{font-size:14px;margin-top:8px}
+
+  /* 06 — el kit */
+  .kit{grid-template-columns:1fr 1fr;gap:22px}
+  .kitbadges{height:58px;margin-bottom:13px;gap:8px}
+  .fmtbox{transform:scale(.78);transform-origin:left bottom}
+  .kitbadges.col .fmtbox{transform:scale(.84);transform-origin:left bottom}
+  .kititem .knum{font-size:10px;padding-top:10px}
+  .kititem h3{font-size:18px;margin-top:8px}
+  .kititem p{font-size:14px;margin-top:8px}
+
+  /* 07 — el flujo del episodio, en vertical */
+  .hflow{flex-direction:column;gap:22px}
+  .conn{display:none}
+  .stage .thumb{margin-bottom:12px}
+  .stage h3{font-size:19px;margin-top:10px}
+  .stage p{font-size:14px;margin-top:7px}
+
+  /* 08 — la distribucion, sin abanico */
+  .branch{display:block}
+  .bfan{display:none}
+  .src{padding:22px 20px;margin-bottom:22px}
+  .src b{font-size:23px}
+  .outs{display:block}
+  .out{display:grid;grid-template-columns:76px 1fr;gap:16px;
+       padding:14px 0;border-bottom:1px solid var(--ink14)}
+  .out:first-child{border-top:1px solid var(--ink14)}
+  .ratio{height:44px;font-size:12px}
+  .ratio.sq{width:44px;height:44px}
+  .ratio.wide{width:70px;height:40px}
+  .out h3{font-size:18px}
+  .out p{font-size:14px;margin-top:5px}
+
+  /* 09 — como trabajamos */
+  .work{grid-template-columns:1fr;gap:28px}
+  .wcol .who{font-size:22px}
+  .wtask{grid-template-columns:96px 1fr;gap:12px;padding:9px 0}
+  .wtask b{font-size:14px}
+  .wtask span{font-size:14px}
+  .slot{display:block;padding:20px 18px}
+  .slot .when{font-size:21px}
+  .slot .opts{grid-template-columns:1fr;gap:16px;margin-top:18px}
+  .slot .opt b{font-size:14px}
+  .slot .opt span{font-size:13px}
+
+  /* 10 — el valor */
+  .vals{grid-template-columns:1fr 1fr;gap:18px}
+  .val{padding-top:12px}
+  .val b{font-size:25px}
+  .val p{font-size:15px}
+}
+
+/* telefonos muy angostos: todo a una columna */
+@media (max-width:430px),((max-height:499px) and (max-width:900px)){
+  .fmtgrid,.kit,.vals,.chips{grid-template-columns:1fr}
+  .kitbadges{height:auto;margin-bottom:12px}
+}
+
+  /* =====================================================================
+     DECK DE CARLOS — componentes propios
+     ===================================================================== */
+
+  /* --- responsabilidades con etiqueta ancha --- */
+  .work.wide .wtask{grid-template-columns:156px 1fr;gap:18px;padding:10px 0}
+  .work.wide .wtask span{font-size:15px}
+
+  /* --- franja negra de tres celdas --- */
+  .slot.three{grid-template-columns:repeat(3,1fr);gap:46px;align-items:start}
+  .slot.three .cell .wlab{margin-bottom:8px}
+  .slot.three .cell .when{font-size:25px}
+
+  /* --- dos paneles: invitados y sponsors --- */
+  .panels{display:grid;grid-template-columns:1fr 1fr;gap:76px}
+  .panel .ptitle{font-size:29px;font-weight:700;letter-spacing:-.025em;line-height:1.1;
+                 padding-bottom:14px;border-bottom:2px solid var(--ink)}
+  .panel .sub{margin-top:22px}
+  .panel .sub .klabel{font-size:12px;letter-spacing:.16em;margin-bottom:9px;color:var(--ink40)}
+  .points.mini .pt{font-size:16px;padding:8px 0;gap:13px}
+  .points.mini .pt i{width:7px;height:7px;margin-top:7px}
+  .points.mini .pt:first-child{border-top:1px solid var(--ink14)}
+
+@media (max-width:879px),(max-height:499px){
+  .work.wide .wtask{grid-template-columns:112px 1fr;gap:12px}
+  .work.wide .wtask span{font-size:14px}
+  .slot.three{display:block}
+  .slot.three .cell{margin-top:18px}
+  .slot.three .cell:first-child{margin-top:0}
+  .slot.three .cell .when{font-size:20px}
+  .panels{grid-template-columns:1fr;gap:32px}
+  .panel .ptitle{font-size:22px;padding-bottom:11px}
+  .panel .sub{margin-top:17px}
+  .points.mini .pt{font-size:15px;padding:7px 0}
+}
+</style>
+</head>
+<body>
+
+<div id="viewport"><div id="stage"></div></div>
+<div id="hint">&larr; &rarr;  SLIDE   &middot;   SPACE  PLAY/PAUSE   &middot;   F  FULLSCREEN</div>
+
+<script>/* =========================================================================
+   BEHIND THE BUILD — deck for Carlos
+   All content lives in SLIDES.
+   ========================================================================= */
+const DECK = { show:'BEHIND THE BUILD', logo:'btb-logo.png' };
+
+const SLIDES = [
+
+/* 01 ------------------------------------------------------------------ */
+{
+  type:'split60', section:'01 · THE FORMAT',
+  title:'The New Format',
+  lead:'From one-hour episodes to bite-sized segments.',
+  para:'Each segment is a standalone piece of content — its own hook, topic, and takeaway. Segments publish on their own, or combine into a longer YouTube episode.',
+  why:[
+    'Easier to watch and share.',
+    'More content from every session.',
+    'Faster production and publishing.',
+    'A lighter ask for guests.',
+    'More room to test topics and formats.'
+  ]
+},
+
+/* 02 ------------------------------------------------------------------ */
+{
+  type:'cards', section:'02 · CONTENT',
+  title:'Our Content Formats',
+  lead:'Four recurring formats. One show.',
+  cards:[
+    ['AI Creative Videos','Original AI-generated videos featuring the hosts, built to open a topic or illustrate an idea.','SITCOM SCENE'],
+    ['Host Reactions','Carlos and Matthew react to tech news, AI releases, social posts, and product launches.','REACTION CLIP'],
+    ['Micro-Interviews','Short conversations with founders, focused on one idea, challenge, or product.','INTERVIEW CLIP'],
+    ['Key Takeaways','The hosts close with practical insights and lessons viewers can apply.','TAKEAWAY CARD']
+  ]
+},
+
+/* 03 ------------------------------------------------------------------ */
+{
+  type:'kit', section:'03 · THE GUEST KIT',
+  title:'The Guest Kit',
+  lead:'What every guest gets after the interview.',
+  para:'Once the episode is live, the guest gets a ready-to-share kit. Everything is already cut and sized for their own channels — nothing to edit, nothing to ask for.',
+  items:[
+    ['Their Episode on YouTube',
+     'A direct link to the episode, as soon as it is published.',
+     [['16:9',104,58]]],
+    ['Their Segment Clips',
+     'Their part of the conversation, cut into short clips for their own feeds.',
+     [['1:1',62,62],['9:16',42,74]]],
+    ['Announcement Graphics',
+     'Designed cards announcing the appearance, sized for every platform.',
+     [['1:1',62,62],['9:16',42,74]]],
+    ['Our Channels',
+     'Links to the Behind the Build YouTube channel and LinkedIn page, to tag and follow.',
+     [['YOUTUBE ↗',132,33],['LINKEDIN ↗',132,33]], true]
+  ],
+  note:'It makes the ask easy: a guest gives five minutes and walks away with content.'
+},
+
+/* 04 ------------------------------------------------------------------ */
+{
+  type:'work2', section:'04 · HOW WE WORK',
+  title:'How We’ll Work Together',
+  lead:'Clear responsibilities to keep Behind the Build running consistently.',
+  cols:[
+    ['Carlos','HOST & COMMUNITY PARTNERSHIPS',[
+      ['Recording','Join our weekly Friday recording session.'],
+      ['Topics','Suggest 1–2 relevant tech or AI topics per week.'],
+      ['Guest sourcing','Identify 4 potential guests per month.'],
+      ['Introductions','Connect us with 2 potential guests per month through Silicon Slopes, Start School, or your network.'],
+      ['Sponsorships','Identify 1–2 potential sponsors per month and facilitate introductions when possible.'],
+      ['Distribution','Share at least one BTB segment per week with your network.']
+    ]],
+    ['DevForce','CREATIVE, PRODUCTION & OPERATIONS',[
+      ['Planning','Propose topics and structure upcoming episodes.'],
+      ['Creative','Produce AI videos, scripts, and visual assets.'],
+      ['Guest coordination','Manage outreach, scheduling, and interview preparation.'],
+      ['Sponsorships','Prepare proposals and manage sponsor relationships.'],
+      ['Recording','Organize and run each recording session.'],
+      ['Delivery','Edit, publish, and distribute ready-to-share content.']
+    ]]
+  ],
+  cells:[
+    ['WEEKLY RECORDING','Fridays, 7 AM MST'],
+    ['MONTHLY GUEST TARGET','2 guest interviews'],
+    ['HOST-ONLY SESSIONS','2 reaction sessions']
+  ],
+  note:'Proposed monthly targets. We’ll review them together after the first 90 days.'
+},
+
+/* 05 ------------------------------------------------------------------ */
+{
+  type:'panels', section:'05 · WHO WE’RE LOOKING FOR',
+  title:'Who Should We Bring to BTB?',
+  lead:'Help us discover the people building what’s next in Utah.',
+  panels:[
+    ['Potential Guests',[
+      ['WHO WE’RE LOOKING FOR',[
+        'Tech founders and co-founders.',
+        'AI builders and early adopters.',
+        'Startup and product leaders.',
+        'Silicon Slopes and Start School members.'
+      ]],
+      ['WHAT MAKES A GREAT GUEST?',[
+        'Something interesting to show.',
+        'A real challenge or lesson to share.',
+        'A unique perspective on technology.',
+        'A story worth telling in five minutes.'
+      ]]
+    ]],
+    ['Potential Sponsors',[
+      ['WHO WE’RE LOOKING FOR',[
+        'AI and SaaS companies.',
+        'Developer tools and tech platforms.',
+        'Startup ecosystem partners.',
+        'Utah-based technology businesses.'
+      ]],
+      ['HOW YOU CAN HELP',[
+        'Identify relevant companies.',
+        'Make a warm introduction.',
+        'Share our sponsorship opportunities.'
+      ]]
+    ]]
+  ],
+  note:'DevForce will handle outreach, coordination, proposals, and follow-up.'
+}
+
+];
+
+/* =========================================================================
+   RENDER
+   ========================================================================= */
+const esc = s => String(s == null ? '' : s)
+  .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const stage = document.getElementById('stage');
+
+function mediaHTML(s,i){
+  if(s.video){
+    return '<video id="v' + i + '" src="' + encodeURI(s.video) + '" preload="metadata" playsinline controls controlslist="nodownload"></video>' +
+           '<div class="playover" data-play="' + i + '">' +
+             '<div class="playbtn"><svg width="36" height="40" viewBox="0 0 36 40"><path d="M0 0 L36 20 L0 40 Z" fill="#fff"/></svg></div>' +
+           '</div>' +
+           '<span class="fshint">ESC &middot; BACK TO THE PRESENTATION</span>' +
+           '<button type="button" class="fsbtn" data-fs aria-label="Full screen">' +
+             '<svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square">' +
+               '<path d="M2 7 V2 H7 M13 2 H18 V7 M18 13 V18 H13 M7 18 H2 V13"/></svg>' +
+           '</button>';
+  }
+  if(s.image) return '<img class="still" src="' + encodeURI(s.image) + '" alt="">';
+  return '<div class="ph"><div class="t">' + esc(s.placeholder) + '</div>' +
+         '<div class="s">PLACEHOLDER</div></div>';
+}
+
+function captionHTML(s){
+  var label = s.tag || (s.video ? 'VIDEO' : 'TO PRODUCE');
+  var on = (s.tagOn || s.video) ? ' on' : '';
+  return '<div class="caption"><span class="tag' + on + '">' + esc(label) + '</span>' +
+         '<span class="txt">' + esc(s.caption) + '</span></div>';
+}
+
+function pointsHTML(list){
+  return '<div class="points">' + (list||[]).map(function(p){
+    return '<div class="pt"><i></i><div>' + esc(p) + '</div></div>';
+  }).join('') + '</div>';
+}
+
+var ARROW = '<svg width="40" height="22" viewBox="0 0 40 22" aria-hidden="true">' +
+            '<path d="M0 11 H30" stroke="#000" stroke-width="2"/>' +
+            '<path d="M27 4 L38 11 L27 18 Z" fill="#000"/></svg>';
+
+function bodyHTML(s,i){
+
+  if(s.type === 'cover'){
+    return '<div class="body cover">' +
+        '<div class="colL">' +
+          '<p class="sublead">' + esc(s.lead) + '</p>' +
+          '<p class="para">' + esc(s.para) + '</p>' +
+          pointsHTML(s.points) +
+          '<p class="note">' + esc(s.note) + '</p>' +
+        '</div>' +
+        '<div class="mediawrap">' +
+          '<div class="block">' + mediaHTML(s,i) + '</div>' + captionHTML(s) +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'media'){
+    return '<div class="body">' +
+        '<div class="mediawrap">' +
+          '<div class="block' + (s.fit === 'contain' ? ' contain' : '') + '">' + mediaHTML(s,i) + '</div>' +
+          captionHTML(s) +
+        '</div>' +
+        '<aside class="rail">' +
+          '<div><p class="sublead">' + esc(s.lead) + '</p>' +
+          (s.para ? '<p class="para" style="margin-top:18px">' + esc(s.para) + '</p>' : '') + '</div>' +
+          '<div class="inputblock">' +
+            '<div class="klabel">' + esc(s.railLabel) + '</div>' +
+            pointsHTML(s.points) +
+            (s.note ? '<p class="note" style="margin-top:22px">' + esc(s.note) + '</p>' : '') +
+          '</div>' +
+        '</aside>' +
+      '</div>';
+  }
+
+  if(s.type === 'split60'){
+    var chips = ['The Hook','The Reaction','The Guest','The Takeaway']
+      .map(function(c){ return '<div class="chip"><b>' + esc(c) + '</b><span>UP TO 5 MIN</span></div>'; }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<p class="para" style="margin-top:16px">' + esc(s.para) + '</p>' +
+        '<div style="margin-top:44px">' +
+          '<div class="longbar"><b>ONE LONG EPISODE</b>' +
+            '<i style="left:25%"></i><i style="left:50%"></i><i style="left:75%"></i></div>' +
+          '<div class="drop">' +
+            '<div class="d"></div><div class="d"></div><div class="d"></div><div class="d"></div>' +
+            '<span class="dtag">SPLIT INTO SEGMENTS</span>' +
+          '</div>' +
+          '<div class="chips">' + chips + '</div>' +
+          '<div class="dnote">Publish one at a time, or combine them into a full episode.</div>' +
+        '</div>' +
+        '<div class="rule" style="margin-top:38px"></div>' +
+        '<div style="margin-top:26px"><div class="klabel" style="margin-bottom:16px">WHY THIS APPROACH?</div>' +
+          '<div class="reasons" style="grid-template-columns:repeat(5,1fr);gap:26px">' +
+            s.why.map(function(r){ return '<p class="reason">' + esc(r) + '</p>'; }).join('') +
+          '</div></div>' +
+      '</div>';
+  }
+
+  if(s.type === 'cards'){
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="fmtgrid" style="margin-top:40px">' +
+          s.cards.map(function(c,k){
+            return '<div class="fmt">' +
+              '<div class="thumb"><span>' + esc(c[2]) + '</span></div>' +
+              '<div class="fnum">FORMAT 0' + (k+1) + '</div>' +
+              '<h3>' + esc(c[0]) + '</h3><p>' + esc(c[1]) + '</p></div>';
+          }).join('') +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'work'){
+    var cols = s.cols.map(function(col){
+      return '<div class="wcol">' +
+        '<div class="who">' + esc(col[0]) + '</div>' +
+        '<div class="role">' + esc(col[1]) + '</div>' +
+        '<div class="wtasks">' + col[2].map(function(t){
+          return '<div class="wtask"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    var opts = s.slot[2].map(function(o){
+      return '<div class="opt"><b>' + esc(o[0]) + '</b><span>' + esc(o[1]) + '</span></div>';
+    }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="work" style="margin-top:34px">' + cols + '</div>' +
+        '<div class="slot" style="margin-top:38px">' +
+          '<div><div class="wlab">' + esc(s.slot[0]) + '</div>' +
+          '<div class="when">' + esc(s.slot[1]) + '</div></div>' +
+          '<div class="opts">' + opts + '</div>' +
+        '</div>' +
+        '<p class="note" style="margin-top:20px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'work2'){
+    var cols = s.cols.map(function(col){
+      return '<div class="wcol">' +
+        '<div class="who">' + esc(col[0]) + '</div>' +
+        '<div class="role">' + esc(col[1]) + '</div>' +
+        '<div class="wtasks">' + col[2].map(function(t){
+          return '<div class="wtask"><b>' + esc(t[0]) + '</b><span>' + esc(t[1]) + '</span></div>';
+        }).join('') + '</div></div>';
+    }).join('');
+    var cells = s.cells.map(function(c){
+      return '<div class="cell"><div class="wlab">' + esc(c[0]) + '</div>' +
+             '<div class="when">' + esc(c[1]) + '</div></div>';
+    }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="work wide" style="margin-top:30px">' + cols + '</div>' +
+        '<div class="slot three" style="margin-top:34px">' + cells + '</div>' +
+        '<p class="note" style="margin-top:18px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'panels'){
+    var panels = s.panels.map(function(pn){
+      return '<div class="panel">' +
+        '<div class="ptitle">' + esc(pn[0]) + '</div>' +
+        pn[1].map(function(sub){
+          return '<div class="sub"><div class="klabel">' + esc(sub[0]) + '</div>' +
+                 '<div class="points mini">' + sub[1].map(function(x){
+                   return '<div class="pt"><i></i><div>' + esc(x) + '</div></div>';
+                 }).join('') + '</div></div>';
+        }).join('') +
+      '</div>';
+    }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="panels" style="margin-top:32px">' + panels + '</div>' +
+        '<p class="note" style="margin-top:30px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'kit'){
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<p class="para" style="margin-top:16px">' + esc(s.para) + '</p>' +
+        '<div class="kit" style="margin-top:40px">' +
+          s.items.map(function(it,k){
+            var badges = it[2].map(function(b){
+              return '<span class="fmtbox" style="width:' + b[1] + 'px;height:' + b[2] + 'px">' +
+                     esc(b[0]) + '</span>';
+            }).join('');
+            return '<div class="kititem">' +
+              '<div class="kitbadges' + (it[3] ? ' col' : '') + '">' + badges + '</div>' +
+              '<div class="knum">0' + (k+1) + '</div>' +
+              '<h3>' + esc(it[0]) + '</h3><p>' + esc(it[1]) + '</p></div>';
+          }).join('') +
+        '</div>' +
+        '<p class="note" style="margin-top:38px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'flow'){
+    var html = '';
+    s.stages.forEach(function(st,k){
+      if(k) html += '<div class="conn">' + ARROW + '</div>';
+      html += '<div class="stage">' +
+        '<div class="thumb"><span>' + esc(st[2]) + '</span></div>' +
+        '<span class="snum">0' + (k+1) + '</span>' +
+        '<h3>' + esc(st[0]) + '</h3><p>' + esc(st[1]) + '</p></div>';
+    });
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="hflow" style="margin-top:36px">' + html + '</div>' +
+        '<p class="note" style="margin-top:34px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'branch'){
+    /* fan: 4 rows of 116px with 20px gaps -> centers at 58, 194, 330, 466 */
+    var cy = [58,194,330,466], H = 524;
+    var fan = '<svg width="104" height="' + H + '" viewBox="0 0 104 ' + H + '" aria-hidden="true">' +
+      '<path d="M0 262 H44" stroke="#000" stroke-width="2"/>' +
+      '<path d="M44 ' + cy[0] + ' V' + cy[3] + '" stroke="#c7c4ba" stroke-width="1.5"/>' +
+      cy.map(function(y){
+        return '<path d="M44 ' + y + ' H104" stroke="#c7c4ba" stroke-width="1.5"/>' +
+               '<circle cx="44" cy="' + y + '" r="3.5" fill="#000"/>';
+      }).join('') + '</svg>';
+
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="branch" style="margin-top:30px">' +
+          '<div class="src"><span>' + esc(s.source[1]) + '</span><b>' + esc(s.source[0]) + '</b></div>' +
+          '<div class="bfan">' + fan + '</div>' +
+          '<div class="outs">' +
+            s.outs.map(function(o){
+              return '<div class="out">' +
+                '<div class="ratio ' + o[1] + '">' + esc(o[0]) + '</div>' +
+                '<div><h3>' + esc(o[2]) + '</h3><p>' + esc(o[3]) + '</p></div></div>';
+            }).join('') +
+          '</div>' +
+        '</div>' +
+      '</div>';
+  }
+
+  if(s.type === 'values'){
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<p class="para" style="margin-top:14px">' + esc(s.para) + '</p>' +
+        '<div class="vals" style="margin-top:42px">' +
+          s.vals.map(function(v,k){
+            return '<div class="val"><b>0' + (k+1) + '</b><p>' + esc(v) + '</p></div>';
+          }).join('') +
+        '</div>' +
+        '<div class="rule" style="margin-top:46px"></div>' +
+        '<p class="closing" style="margin-top:28px">' + esc(s.closing) + '</p>' +
+      '</div>';
+  }
+
+  return '';
+}
+
+stage.innerHTML = SLIDES.map(function(s,i){
+  return '<section class="slide" data-i="' + i + '">' +
+    '<div class="head">' +
+      '<div><div class="eyebrow">' + esc(DECK.show + ' / ' + s.section) + '</div>' +
+      '<h1 class="bigtitle">' + esc(s.title) + '</h1></div>' +
+      (DECK.logo ? '<div class="logo"><img src="' + encodeURI(DECK.logo) + '" alt=""></div>' : '') +
+    '</div>' +
+    bodyHTML(s,i) +
+    '<div class="pageno">' + String(i+1).padStart(2,'0') + ' / ' + String(SLIDES.length).padStart(2,'0') + '</div>' +
+  '</section>';
+}).join('');
+
+/* scale the 1600x900 stage to the window */
+function fit(){
+  /* abajo de 820px manda el CSS: la pagina se apila y se scrollea, sin escalar */
+  if(window.innerWidth < 880 || window.innerHeight < 500){ stage.style.transform = ''; return; }
+  var k = Math.min(window.innerWidth / 1600, window.innerHeight / 900);
+  stage.style.transform = 'scale(' + k + ')';
+}
+window.addEventListener('resize', fit); fit();
+
+document.querySelectorAll('.bigtitle').forEach(function(el){
+  if(el.scrollWidth > 1180) el.classList.add('fit');
+});
+
+/* navigation */
+var cur = 0;
+var slides = [].slice.call(document.querySelectorAll('.slide'));
+slides[0].classList.add('active');
+
+function go(i){
+  if(i < 0 || i >= slides.length || i === cur) return;
+  var old = slides[cur].querySelector('video'); if(old) old.pause();
+  slides[cur].classList.remove('active');
+  cur = i; slides[cur].classList.add('active');
+}
+
+function videoFsElement(){
+  var el = document.fullscreenElement || document.webkitFullscreenElement;
+  return (el && el.classList && el.classList.contains('block')) ? el : null;
+}
+function toggleVideoFs(b){
+  if(videoFsElement() === b){ (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
+  else { (b.requestFullscreen || b.webkitRequestFullscreen).call(b); }
+}
+
+document.addEventListener('click', function(e){
+  var fs = e.target.closest('[data-fs]');
+  if(fs){ toggleVideoFs(fs.closest('.block')); return; }
+  var p = e.target.closest('[data-play]');
+  if(p){ var v = document.getElementById('v' + p.dataset.play); p.classList.add('hidden'); v.play(); }
+});
+
+document.addEventListener('keydown', function(e){
+  if(videoFsElement() && e.key !== ' ') return;
+  if(e.key === 'ArrowRight' || e.key === 'PageDown'){ e.preventDefault(); go(cur+1); }
+  else if(e.key === 'ArrowLeft' || e.key === 'PageUp'){ e.preventDefault(); go(cur-1); }
+  else if(e.key === 'Home'){ e.preventDefault(); go(0); }
+  else if(e.key === 'End'){ e.preventDefault(); go(slides.length-1); }
+  else if(e.key === ' '){
+    var v = slides[cur].querySelector('video');
+    if(v){ e.preventDefault(); var ov = slides[cur].querySelector('.playover');
+      if(v.paused){ if(ov) ov.classList.add('hidden'); v.play(); } else { v.pause(); } }
+  }
+  else if(e.key === 'f' || e.key === 'F'){
+    if(document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen();
+  }
+});
+
+document.querySelectorAll('video').forEach(function(v){
+  var ov = v.parentElement.querySelector('.playover');
+  v.addEventListener('ended', function(){ if(ov) ov.classList.remove('hidden'); });
+  v.addEventListener('play',  function(){ if(ov) ov.classList.add('hidden'); });
+});
+
+setTimeout(function(){ document.getElementById('hint').classList.add('fade'); }, 5000);
+</script>
+</body>
+</html>
