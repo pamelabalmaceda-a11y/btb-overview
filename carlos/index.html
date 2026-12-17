@@ -489,6 +489,48 @@
   .panel .sub{margin-top:17px}
   .points.mini .pt{font-size:15px;padding:7px 0}
 }
+
+  /* --- matriz semanal estilo RACI: dias en X, roles en Y --- */
+  .raci{display:grid;grid-template-columns:150px repeat(6,1fr);gap:7px}
+  .raci .corner{}
+  .raci .dh{text-align:center;padding-bottom:9px}
+  .raci .dh b{display:block;font-size:14px;font-weight:700;letter-spacing:.14em;color:var(--ink40)}
+  .raci .dh span{display:block;font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--ink14);margin-top:4px}
+  .raci .dh.rec b{color:var(--ink)}
+  .raci .dh.rec span{color:var(--red)}
+  .raci .rl{display:flex;flex-direction:column;justify-content:center;padding-right:16px}
+  .raci .rl b{font-size:19px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+  .raci .rl span{font-size:9px;font-weight:700;letter-spacing:.14em;color:var(--ink40);margin-top:5px}
+
+  .cellbox{min-height:84px;border:1.5px solid var(--ink14);padding:10px 11px;
+           display:flex;align-items:center;font-size:13px;line-height:1.3;color:var(--ink40)}
+  .cellbox .dm{display:none}
+  .cellbox.part{border-color:var(--ink);color:var(--ink)}
+  .cellbox.own{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
+  .cellbox.none{border-style:dashed}
+
+  .rlegend{display:flex;gap:30px;margin-top:22px;flex-wrap:wrap}
+  .rlegend span{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600;color:var(--ink60)}
+  .rlegend .k{width:15px;height:15px;border:1.5px solid var(--ink14);display:block;flex:none}
+  .rlegend .k.own{background:var(--ink);border-color:var(--ink)}
+  .rlegend .k.part{border-color:var(--ink)}
+  .rlegend .k.none{border-style:dashed}
+
+@media (max-width:879px),(max-height:499px){
+  /* en celular la grilla de 7 columnas no entra: se parte por persona,
+     cada dia con su etiqueta, y los dias sin participacion no se muestran */
+  .raci{display:block}
+  .raci .dh,.raci .corner{display:none}
+  .raci .rl{display:block;padding:0;margin:26px 0 9px}
+  .raci .rl b{display:block;font-size:20px}
+  .raci .rl span{display:block;margin-top:3px}
+  .cellbox{min-height:0;padding:10px 12px;margin-top:6px;
+           display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:center;font-size:14px}
+  .cellbox .dm{display:block;font-size:10px;font-weight:700;letter-spacing:.12em;opacity:.65}
+  .cellbox.none{display:none}
+  .rlegend{gap:18px;margin-top:20px}
+  .rlegend span{font-size:12px}
+}
 </style>
 </head>
 <body>
@@ -588,7 +630,53 @@ const SLIDES = [
 
 /* 05 ------------------------------------------------------------------ */
 {
-  type:'panels', section:'05 · WHO WE’RE LOOKING FOR',
+  type:'raci', section:'05 · THE WEEKLY RHYTHM',
+  title:'The Week, Day by Day',
+  lead:'Friday we record. The rest of the week sets up the next one.',
+  days:[
+    ['FRI','RECORDING',true],['MON','',false],['TUE','',false],
+    ['WED','',false],['THU','',false],['FRI','RECORDING',true]
+  ],
+  rows:[
+    ['Matthew','HOST',[
+      ['own','Hosts the session'],
+      ['part','Reviews the cut'],
+      ['part','Approves Friday’s topic'],
+      ['part','Preps the reaction angle'],
+      ['none',''],
+      ['own','Hosts the session']
+    ]],
+    ['Pamela','PRODUCTION',[
+      ['own','Runs the recording'],
+      ['own','Edits the segments'],
+      ['own','Publishes and sends the guest kit'],
+      ['own','Sends the brief and documents'],
+      ['own','Follow-up and tech check'],
+      ['own','Runs the recording']
+    ]],
+    ['Carlos','HOST & COMMUNITY',[
+      ['own','Hosts the session'],
+      ['part','Shares last week’s segment'],
+      ['part','Suggests topics for Friday'],
+      ['own','Warm intro to the next guest'],
+      ['part','Confirms the guest is in'],
+      ['own','Hosts the session']
+    ]],
+    ['Guest','THE INVITED FOUNDER',[
+      ['own','Records the interview'],
+      ['none',''],
+      ['part','Gets the kit and shares it'],
+      ['part','Confirms what they’ll show'],
+      ['part','Prepares the demo'],
+      ['own','Records the interview']
+    ]]
+  ],
+  note:'Two guests overlap in a week: last Friday’s guest is sharing their kit while next Friday’s guest gets ready.'
+},
+
+/* 06 ------------------------------------------------------------------ */
+{
+  type:'panels', section:'06 · WHO WE’RE LOOKING FOR',
   title:'Who Should We Bring to BTB?',
   lead:'Help us discover the people building what’s next in Utah.',
   panels:[
@@ -779,6 +867,31 @@ function bodyHTML(s,i){
         '<p class="sublead">' + esc(s.lead) + '</p>' +
         '<div class="work wide" style="margin-top:30px">' + cols + '</div>' +
         '<div class="slot three" style="margin-top:34px">' + cells + '</div>' +
+        '<p class="note" style="margin-top:18px">' + esc(s.note) + '</p>' +
+      '</div>';
+  }
+
+  if(s.type === 'raci'){
+    var head = '<div class="corner"></div>' + s.days.map(function(d){
+      return '<div class="dh' + (d[2] ? ' rec' : '') + '"><b>' + esc(d[0]) + '</b>' +
+             '<span>' + esc(d[1] || ' ') + '</span></div>';
+    }).join('');
+    var body = s.rows.map(function(r){
+      return '<div class="rl"><b>' + esc(r[0]) + '</b><span>' + esc(r[1]) + '</span></div>' +
+        r[2].map(function(c,k){
+          return '<div class="cellbox ' + c[0] + '">' +
+                 '<span class="dm">' + esc(s.days[k][0]) + '</span>' +
+                 '<span>' + esc(c[1]) + '</span></div>';
+        }).join('');
+    }).join('');
+    return '<div class="body stack">' +
+        '<p class="sublead">' + esc(s.lead) + '</p>' +
+        '<div class="raci" style="margin-top:32px">' + head + body + '</div>' +
+        '<div class="rlegend">' +
+          '<span><i class="k own"></i>Leads it</span>' +
+          '<span><i class="k part"></i>Takes part</span>' +
+          '<span><i class="k none"></i>Not involved</span>' +
+        '</div>' +
         '<p class="note" style="margin-top:18px">' + esc(s.note) + '</p>' +
       '</div>';
   }
